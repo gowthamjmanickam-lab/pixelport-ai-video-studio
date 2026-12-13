@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080f">
+<title>PIXELPORT AI Video Studio</title>
+<style>
+  :root{
+    --bg:#07080f; --panel:#0e1020; --panel2:#151832; --line:rgba(139,92,246,.25);
+    --text:#e9ecff; --muted:#8b91b8;
+    --blue:#3b82f6; --purple:#8b5cf6; --grad:linear-gradient(135deg,#3b82f6,#8b5cf6);
+  }
+  [hidden]{display:none!important}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{min-height:100%}
+  body{
+    background:
+      radial-gradient(1000px 500px at 0% -10%, rgba(59,130,246,.16), transparent 60%),
+      radial-gradient(900px 500px at 110% 0%, rgba(139,92,246,.18), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-tap-highlight-color:transparent;
+  }
+  header{
+    position:sticky;top:0;z-index:5;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;
+    background:rgba(7,8,15,.85);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{font-weight:800;letter-spacing:.08em;font-size:16px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand small{display:block;font-size:10px;letter-spacing:.22em;color:var(--muted);-webkit-text-fill-color:var(--muted)}
+  main{display:grid;gap:14px;padding:14px;max-width:1200px;margin:0 auto}
+  @media (min-width:900px){
+    main{grid-template-columns:400px 1fr;align-items:start}
+    .preview-panel{position:sticky;top:80px}
+  }
+  .side{display:grid;gap:14px;min-width:0}
+  .panel{
+    min-width:0;
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:16px;padding:14px;
+  }
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:700;margin-bottom:10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .row.between{justify-content:space-between}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+
+  .btn{
+    appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    min-height:40px;padding:9px 14px;border-radius:12px;
+    border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);
+    font:600 13px system-ui,sans-serif;cursor:pointer;user-select:none;
+  }
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.primary{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 8px 24px -10px rgba(139,92,246,.8)}
+  .btn.ghost{background:transparent}
+  .btn.danger{color:#fca5a5;border-color:rgba(239,68,68,.45)}
+  .btn.full{width:100%}
+  .btn.export{width:100%;margin-top:12px;min-height:48px;font-size:15px}
+
+  input[type=range]{width:100%;accent-color:var(--purple);margin:4px 0}
+  select{
+    width:100%;padding:10px;border-radius:10px;font-size:14px;
+    background:#0b0d1c;color:var(--text);border:1px solid var(--line);
+  }
+  .field{margin-bottom:12px}
+  .field label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}
+
+  /* Stage (9:16 preview) */
+  .stage{
+    width:min(100%, 40.5vh); aspect-ratio:9/16; margin:0 auto;
+    border-radius:14px; overflow:hidden; background:#000;
+    border:1px solid var(--line);
+    box-shadow:0 0 0 1px rgba(59,130,246,.15), 0 24px 60px -24px rgba(139,92,246,.55);
+  }
+  .stage canvas{width:100%;height:100%;display:block}
+  .transport{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px}
+  .transport .mono{margin-left:auto}
+
+  /* Status */
+  .status{margin-top:10px;min-height:18px;font-size:12px;color:var(--muted)}
+  .status.ok{color:#86efac}
+  .status.err{color:#fca5a5}
+
+  /* Scene library */
+  .lib{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  @media (min-width:700px){.lib{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
+  .thumb{
+    display:flex;flex-direction:column;padding:0;overflow:hidden;cursor:pointer;text-align:left;
+    background:#0b0d1c;color:var(--text);border:1px solid var(--line);border-radius:12px;
+  }
+  .thumb img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
+  .thumb span{font-size:11px;padding:6px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .thumb.sel{border-color:var(--purple);box-shadow:0 0 0 2px rgba(139,92,246,.55)}
+
+  /* Timeline */
+  .tl{
+    position:relative;overflow-x:auto;overflow-y:hidden;padding:10px 0;
+    background:#080a16;border:1px solid var(--line);border-radius:12px;
+  }
+  .track{position:relative;display:flex;align-items:stretch;height:74px;min-width:100%}
+  .block{
+    flex:0 0 auto;height:100%;box-sizing:border-box;position:relative;cursor:pointer;
+    background-size:cover;background-position:center;border-right:2px solid #080a16;opacity:.8;
+  }
+  .block.sel{opacity:1;box-shadow:inset 0 0 0 2px var(--purple)}
+  .block span{position:absolute;left:4px;top:4px;font-size:11px;font-weight:700;padding:1px 5px;border-radius:6px;background:rgba(0,0,0,.65)}
+  .playhead{
+    position:absolute;top:-6px;bottom:-6px;left:0;width:2px;z-index:2;pointer-events:none;
+    background:#60a5fa;box-shadow:0 0 10px var(--blue);
+  }
+  input[type=range]#seek{margin-top:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">PIXELPORT<small>AI VIDEO STUDIO · v1</small></div>
+</header>
+
+<main>
+  <!-- Preview + transport + export -->
+  <section class="panel preview-panel">
+    <h2>Preview · 9:16</h2>
+    <div class="stage"><canvas id="cv" width="720" height="1280"></canvas></div>
+
+    <div class="transport">
+      <button id="btnPlay" class="btn primary">▶ Play</button>
+      <button id="btnStop" class="btn">■ Stop</button>
+      <span id="timeLbl" class="mono">00:00.0 / 00:00.0</span>
+    </div>
+    <input id="seek" type="range" min="0" max="0" step="0.01" value="0">
+
+    <div class="row" style="margin-top:12px">
+      <label class="btn" for="musicIn">🎵 Add music</label>
+      <input id="musicIn" type="file" accept="audio/*" hidden>
+      <button id="btnMusicClear" class="btn ghost">Remove</button>
+    </div>
+    <div id="musicName" class="muted small" style="margin-top:6px">No music added</div>
+
+    <button id="btnExport" class="btn export">⬇ Export 9:16 video</button>
+    <div id="status" class="status"></div>
+  </section>
+
+  <div class="side">
+    <!-- Scene library -->
+    <section class="panel">
+      <div class="row between">
+        <h2>Scene library</h2>
+        <span id="libCount" class="muted small">0 scenes</span>
+      </div>
+      <label class="btn primary full" for="imgIn">＋ Upload images</label>
+      <input id="imgIn" type="file" accept="image/*" multiple hidden>
+      <div id="lib" class="lib"></div>
+    </section>
+
+    <!-- Scene editor -->
+    <section class="panel">
+      <div class="row between">
+        <h2>Scene editor</h2>
+        <span id="selName" class="small"></span>
+      </div>
+      <div id="noSel" class="muted">Oru scene-a select pannunga.</div>
+
+      <div id="editor" hidden>
+        <div class="field">
+          <label>Camera preset</label>
+          <select id="preset"></select>
+        </div>
+        <div class="field">
+          <label>Zoom <span id="zoomV"></span></label>
+          <input id="zoom" type="range" min="1" max="3" step="0.01">
+        </div>
+        <div class="field">
+          <label>Pan X <span id="panXV"></span></label>
+          <input id="panX" type="range" min="-1" max="1" step="0.01">
+        </div>
+        <div class="field">
+          <label>Pan Y <span id="panYV"></span></label>
+          <input id="panY" type="range" min="-1" max="1" step="0.01">
+        </div>
+        <div class="field">
+          <label>Camera duration <span id="durV"></span></label>
+          <input id="dur" type="range" min="1" max="10" step="0.5">
+        </div>
+        <div class="field">
+          <label>Transition in (0.6 sec)</label>
+          <select id="trans"></select>
+          <div id="transNote" class="muted small" style="margin-top:4px"></div>
+        </div>
+        <div class="row">
+          <button id="btnLeft" class="btn">◀ Earlier</button>
+          <button id="btnRight" class="btn">Later ▶</button>
+          <button id="btnReset" class="btn">Reset camera</button>
+          <button id="btnDel" class="btn danger">Delete</button>
+        </div>
+        <p class="muted small" style="margin-top:10px">Pan presets automatically zoom in a little so the movement is visible.</p>
+      </div>
+    </section>
+
+    <!-- Timeline -->
+    <section class="panel">
+      <h2>Timeline</h2>
+      <div id="tl" class="tl">
+        <div id="track" class="track">
+          <div id="playhead" class="playhead"></div>
+        </div>
+      </div>
+      <p class="muted small" style="margin-top:8px">Block width = scene duration. Block tap pannina select aagum.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Constants ----------
+  const W = 720, H = 1280;          // 9:16 preview + export resolution
+  const PPS = 36;                   // timeline pixels per second
+  const TRANS_MAX = 0.6;            // transition length in seconds
+  const DEFAULT_DUR = 3;
+
+  const PRESETS = [
+    ['none', 'Manual (no movement)'],
+    ['zoomIn', 'Zoom in'],
+    ['zoomOut', 'Zoom out'],
+    ['panLeft', 'Pan left'],
+    ['panRight', 'Pan right'],
+    ['panUp', 'Pan up'],
+    ['panDown', 'Pan down'],
+    ['kenBurns', 'Ken Burns (zoom + drift)']
+  ];
+  const TRANSITIONS = [['none', 'None (cut)'], ['fade', 'Fade'], ['slide', 'Slide']];
+
+  // ---------- Helpers ----------
+  const $ = id => document.getElementById(id);
+  const cv = $('cv');
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const ease = p => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+  const fmt = s => {
+    if (!isFinite(s)) return '--:--.-';
+    const m = Math.floor(s / 60);
+    const r = (s % 60).toFixed(1).padStart(4, '0');
+    return String(m).padStart(2, '0') + ':' + r;
+  };
+
+  // ---------- State ----------
+  let scenes = [];          // {id,name,url,img,duration,preset,zoom,panX,panY,transition}
+  let nextId = 1;
+  let selected = -1;
+  let t = 0;                // playhead time in seconds
+  let playing = false;
+  let exporting = false;
+  let recorder = null;
+  let chunks = [];
+  let music = null;
+  let musicUrl = null;
+  let lastNow = performance.now();
+
+  const totalDur = () => scenes.reduce((a, s) => a + s.duration, 0);
+  const hasSel = () => selected >= 0 && selected < scenes.length;
+  function startOf(i) {
+    let s = 0;
+    for (let k = 0; k < i; k++) s += scenes[k].duration;
+    return s;
+  }
+  function locate(time) {
+    let start = 0;
+    for (let i = 0; i < scenes.length; i++) {
+      const d = scenes[i].duration;
+      if (time < start + d) return { i, local: time - start };
+      start += d;
+    }
+    const last = scenes.length - 1;
+    return { i: last, local: scenes[last].duration };
+  }
+
+  // ---------- Camera ----------
+  function camera(s, p) {
+    const e = ease(clamp(p, 0, 1));
+    let z = Math.max(1, s.zoom);
+    let px = s.panX, py = s.panY;
+    const panBase = Math.max(z, 1.25);   // ensures pan is visible
+    switch (s.preset) {
+      case 'zoomIn':  z = z * (1 + 0.3 * e); break;
+      case 'zoomOut': z = z * (1.3 - 0.3 * e); break;
+      case 'panLeft':  z = panBase; px = s.panX + 0.5 - e; break;
+      case 'panRight': z = panBase; px = s.panX - 0.5 + e; break;
+      case 'panUp':    z = panBase; py = s.panY + 0.5 - e; break;
+      case 'panDown':  z = panBase; py = s.panY - 0.5 + e; break;
+      case 'kenBurns': z = panBase * (1 + 0.2 * e); px = s.panX - 0.25 + 0.5 * e; break;
+      default: break; // 'none' = manual
+    }
+    return { zoom: z, px: clamp(px, -1, 1), py: clamp(py, -1, 1) };
+  }
+
+  // ---------- Drawing ----------
+  function drawScene(s, local, offX = 0) {
+    const p = s.duration > 0 ? clamp(local / s.duration, 0, 1) : 0;
+    const c = camera(s, p);
+    const img = s.img;
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const base = Math.max(W / iw, H / ih);          // "cover" fit
+    const dw = iw * base * c.zoom, dh = ih * base * c.zoom;
+    const maxX = Math.max(0, (dw - W) / 2), maxY = Math.max(0, (dh - H) / 2);
+    const x = (W - dw) / 2 - c.px * maxX + offX;
+    const y = (H - dh) / 2 - c.py * maxY;
+    ctx.drawImage(img, x, y, dw, dh);
+  }
+
+  function render(time) {
+    ctx.fillStyle = '#05060c';
+    ctx.fillRect(0, 0, W, H);
+
+    if (!scenes.length) {
+      ctx.fillStyle = '#6d73a0';
+      ctx.font = '600 36px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Upload images to start', W / 2, H / 2);
+      ctx.textAlign = 'left';
+      return;
+    }
+
+    const { i, local } = locate(time);
+    const s = scenes[i];
+    const trDur = (i > 0 && s.transition !== 'none') ? Math.min(TRANS_MAX, s.duration / 2) : 0;
+
+    if (trDur > 0 && local < trDur) {
+      const k = ease(local / trDur);
+      const prev = scenes[i - 1];
+      if (s.transition === 'fade') {
+        drawScene(prev, prev.duration);
+        ctx.globalAlpha = k;
+        drawScene(s, local);
+        ctx.globalAlpha = 1;
+      } else if (s.transition === 'slide') {
+        drawScene(prev, prev.duration, -k * W);
+        drawScene(s, local, (1 - k) * W);
+      } else {
+        drawScene(s, local);
+      }
+      return;
+    }
+    drawScene(s, local);
+  }
+
+  // ---------- UI rendering ----------
+  function setStatus(msg, type = '') {
+    const el = $('status');
+    el.textContent = msg;
+    el.className = 'status ' + type;
+  }
+
+  function renderLibrary() {
+    const lib = $('lib');
+    lib.innerHTML = '';
+    scenes.forEach((s, i) => {
+      const card = document.createElement('button');
+      card.className = 'thumb' + (i === selected ? ' sel' : '');
+      const im = document.createElement('img');
+      im.src = s.url;
+      im.alt = s.name;
+      const cap = document.createElement('span');
+      cap.textContent = (i + 1) + '. ' + s.name;
+      card.append(im, cap);
+      card.addEventListener('click', () => select(i));
+      lib.appendChild(card);
+    });
+    $('libCount').textContent = scenes.length + ' scene(s) · ' + totalDur().toFixed(1) + 's';
+  }
+
+  function renderTimeline() {
+    const track = $('track');
+    track.querySelectorAll('.block').forEach(n => n.remove());
+    const frag = document.createDocumentFragment();
+    scenes.forEach((s, i) => {
+      const b = document.createElement('div');
+      b.className = 'block' + (i === selected ? ' sel' : '');
+      b.style.width = (s.duration * PPS) + 'px';
+      b.style.backgroundImage = 'url("' + s.url + '")';
+      b.title = s.name;
+      const lab = document.createElement('span');
+      lab.textContent = String(i + 1);
+      b.appendChild(lab);
+      b.addEventListener('click', () => select(i));
+      frag.appendChild(b);
+    });
+    track.insertBefore(frag, $('playhead'));
+    track.style.width = Math.max(totalDur() * PPS, 10) + 'px';
+  }
+
+  function renderEditor() {
+    const ok = hasSel();
+    $('noSel').hidden = ok;
+    $('editor').hidden = !ok;
+    if (!ok) { $('selName').textContent = ''; return; }
+    const s = scenes[selected];
+    $('preset').value = s.preset;
+    $('zoom').value = s.zoom;
+    $('panX').value = s.panX;
+    $('panY').value = s.panY;
+    $('dur').value = s.duration;
+    $('trans').value = s.transition;
+    $('zoomV').textContent = s.zoom.toFixed(2) + '×';
+    $('panXV').textContent = s.panX.toFixed(2);
+    $('panYV').textContent = s.panY.toFixed(2);
+    $('durV').textContent = s.duration.toFixed(1) + ' s';
+    $('transNote').textContent = selected === 0 ? 'First scene-ku transition thevai illa.' : '';
+    $('selName').textContent = (selected + 1) + '. ' + s.name;
+  }
+
+  function updateTime() {
+    const total = totalDur();
+    $('timeLbl').textContent = fmt(t) + ' / ' + fmt(total);
+    $('seek').max = total;
+    $('seek').value = t;
+    $('playhead').style.left = (t * PPS) + 'px';
+  }
+
+  function refreshAll() {
+    renderLibrary();
+    renderTimeline();
+    renderEditor();
+    updateTime();
+  }
+
+  function autoScroll() {
+    const tl = $('tl');
+    const x = t * PPS;
+    const left = tl.scrollLeft, w = tl.clientWidth;
+    if (x < left + 20 || x > left + w - 40) tl.scrollLeft = x - w / 2;
+  }
+
+  // ---------- Selection & editing ----------
+  function select(i) {
+    if (exporting) return;
+    selected = i;
+    if (!playing) t = startOf(i);   // preview the chosen scene at its start
+    refreshAll();
+  }
+
+  function upd(fn) {
+    if (!hasSel()) return;
+    fn(scenes[selected]);
+    t = clamp(t, 0, totalDur());
+    refreshAll();
+  }
+
+  function move(d) {
+    const j = selected + d;
+    if (!hasSel() || j < 0 || j >= scenes.length || exporting) return;
+    [scenes[selected], scenes[j]] = [scenes[j], scenes[selected]];
+    selected = j;
+    refreshAll();
+  }
+
+  // Editor bindings
+  PRESETS.forEach(([v, l]) => $('preset').add(new Option(l, v)));
+  TRANSITIONS.forEach(([v, l]) => $('trans').add(new Option(l, v)));
+
+  $('preset').addEventListener('change', e => upd(s => { s.preset = e.target.value; }));
+  $('zoom').addEventListener('input', e => upd(s => { s.zoom = +e.target.value; }));
+  $('panX').addEventListener('input', e => upd(s => { s.panX = +e.target.value; }));
+  $('panY').addEventListener('input', e => upd(s => { s.panY = +e.target.value; }));
+  $('dur').addEventListener('input', e => upd(s => { s.duration = +e.target.value; }));
+  $('trans').addEventListener('change', e => upd(s => { s.transition = e.target.value; }));
+
+  $('btnReset').onclick = () => upd(s => { s.preset = 'none'; s.zoom = 1; s.panX = 0; s.panY = 0; });
+  $('btnLeft').onclick = () => move(-1);
+  $('btnRight').onclick = () => move(1);
+  $('btnDel').onclick = () => {
+    if (!hasSel() || exporting) return;
+    const s = scenes[selected];
+    if (!confirm('Delete "' + s.name + '"?')) return;
+    URL.revokeObjectURL(s.url);
+    scenes.splice(selected, 1);
+    if (selected >= scenes.length) selected = scenes.length - 1;
+    t = clamp(t, 0, totalDur());
+    refreshAll();
+  };
+
+  // ---------- Image upload ----------
+  $('imgIn').addEventListener('change', async e => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    setStatus(files.length + ' image load aagudhu...');
+    let added = 0;
+    const failed = [];
+    for (const f of files) {
+      if (!f.type.startsWith('image/')) { failed.push(f.name); continue; }
+      const url = URL.createObjectURL(f);
+      try {
+        const img = await new Promise((res, rej) => {
+          const im = new Image();
+          im.onload = () => res(im);
+          im.onerror = () => rej(new Error('load'));
+          im.src = url;
+        });
+        scenes.push({
+          id: nextId++,
+          name: f.name.replace(/\.[^.]+$/, ''),
+          url, img,
+          duration: DEFAULT_DUR,
+          preset: 'kenBurns',
+          zoom: 1, panX: 0, panY: 0,
+          transition: 'fade'
+        });
+        added++;
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        failed.push(f.name);
+      }
+    }
+    if (selected < 0 && scenes.length) selected = 0;
+    refreshAll();
+    setStatus(added + ' scene add aagiduchu.' + (failed.length ? ' Fail aana files: ' + failed.join(', ') : ''),
+              failed.length ? 'err' : 'ok');
+  });
+
+  // ---------- Music ----------
+  function clearMusic() {
+    if (music) { music.pause(); music = null; }
+    if (musicUrl) { URL.revokeObjectURL(musicUrl); musicUrl = null; }
+    $('musicName').textContent = 'No music added';
+  }
+
+  $('musicIn').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!(f.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|opus)$/i.test(f.name))) {
+      setStatus('Audio file select pannunga.', 'err');
+      return;
+    }
+    clearMusic();
+    musicUrl = URL.createObjectURL(f);
+    music = new Audio(musicUrl);
+    music.preload = 'auto';
+    $('musicName').textContent = '🎵 ' + f.name;
+    music.addEventListener('loadedmetadata', () => {
+      $('musicName').textContent = '🎵 ' + f.name + ' · ' + fmt(music.duration);
+    });
+    music.addEventListener('error', () => setStatus('Music load aagala. Vera file try pannunga.', 'err'));
+    setStatus('Music add aagiduchu.', 'ok');
+  });
+  $('btnMusicClear').onclick = () => { if (!exporting) clearMusic(); };
+
+  // ---------- Playback ----------
+  function seekMusic(shouldPlay) {
+    if (!music) return;
+    try {
+      music.currentTime = isFinite(music.duration) ? Math.min(t, music.duration) : t;
+    } catch (e) { /* not ready yet */ }
+    if (shouldPlay) {
+      music.play().catch(() => setStatus('Music play aagala. Screen-la oru tap pannunga.', 'err'));
+    }
+  }
+
+  function play() {
+    if (!scenes.length) { setStatus('Pehala images upload pannunga.', 'err'); return; }
+    if (t >= totalDur() - 0.01) t = 0;
+    playing = true;
+    $('btnPlay').textContent = '❚❚ Pause';
+    seekMusic(true);
+  }
+
+  function pause() {
+    playing = false;
+    $('btnPlay').textContent = '▶ Play';
+    if (music) music.pause();
+  }
+
+  function stop() {
+    pause();
+    t = 0;
+    seekMusic(false);
+  }
+
+  $('btnPlay').onclick = () => (playing ? pause() : play());
+  $('btnStop').onclick = () => { if (exporting) finishExport(); else stop(); };
+  $('seek').addEventListener('input', e => {
+    if (exporting) return;
+    t = +e.target.value;
+    seekMusic(false);
+  });
+
+  // ---------- Export (MediaRecorder: real-time, free, built into browser) ----------
+  function pickMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    const list = [
+      'video/mp4;codecs=avc1,mp4a.40.2',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    return list.find(m => MediaRecorder.isTypeSupported(m)) || '';
+  }
+
+  function setExportBtn(on) {
+    $('btnExport').textContent = on ? '■ Stop & save video' : '⬇ Export 9:16 video';
+  }
+
+  function startExport() {
+    if (exporting) return;
+    if (!scenes.length) { setStatus('Export panna mundhi images add pannunga.', 'err'); return; }
+    if (!window.MediaRecorder || typeof cv.captureStream !== 'function') {
+      setStatus('Intha browser-la video record panna mudiyaadhu. Chrome for Android use pannunga.', 'err');
+      return;
+    }
+
+    // Start from the beginning and start music together with the video
+    t = 0;
+    playing = true;
+    $('btnPlay').textContent = '❚❚ Pause';
+    seekMusic(true);
+
+    const stream = cv.captureStream(30);
+    let audioOk = false;
+    if (music && typeof music.captureStream === 'function') {
+      try {
+        const cap = music.captureStream();
+        cap.getAudioTracks().forEach(tr => { stream.addTrack(tr); audioOk = true; });
+      } catch (e) { audioOk = false; }
+    }
+
+    const mime = pickMime();
+    let rec;
+    try {
+      rec = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, { videoBitsPerSecond: 4000000 }));
+    } catch (err) {
+      playing = false;
+      pause();
+      setStatus('Recorder start aagala: ' + err.message, 'err');
+      return;
+    }
+
+    recorder = rec;
+    chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      const type = rec.mimeType || mime || 'video/webm';
+      const blob = new Blob(chunks, { type });
+      const ext = type.includes('mp4') ? 'mp4' : 'webm';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'pixelport-episode-' + Date.now() + '.' + ext;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+      setExportBtn(false);
+      let msg = 'Export mudinjadhu (' + (blob.size / 1048576).toFixed(1) + ' MB, .' + ext + '). Download start aagirukku.';
+      if (music && !audioOk) msg += ' Audio sethu illa: music-a oru murai play panni vittu meendum export pannunga.';
+      setStatus(msg, 'ok');
+    };
+
+    exporting = true;
+    setExportBtn(true);
+    rec.start(500);
+    setStatus('Recording... screen-a on vechirunga, app-a minimize pannaadheenga.');
+  }
+
+  function finishExport() {
+    if (!exporting) return;
+    exporting = false;
+    pause();
+    setExportBtn(false);
+    if (recorder && recorder.state !== 'inactive') {
+      setStatus('Video finalize aagudhu...');
+      recorder.stop();
+    }
+  }
+
+  $('btnExport').onclick = () => (exporting ? finishExport() : startExport());
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && exporting) {
+      setStatus('App background-la pogudhu. Export fail aagalaam. Screen-a on vechirunga.', 'err');
+    }
+    if (document.hidden && playing && !exporting) pause();
+  });
+
+  // ---------- Main loop ----------
+  function frame(now) {
+    const dt = Math.min(0.1, (now - lastNow) / 1000);
+    lastNow = now;
+    const total = totalDur();
+    if (playing) {
+      t += dt;
+      if (t >= total) {
+        t = total;
+        if (exporting) finishExport();
+        else pause();
+      }
+      if (!exporting) autoScroll();
+    }
+    render(t);
+    updateTime();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Init ----------
+  refreshAll();
+  render(0);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
